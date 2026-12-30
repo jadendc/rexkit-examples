@@ -634,7 +634,7 @@ mod tests {
             UpNext::forget();
             match case {
                 0 => pane.on_resize(100, 24),
-                1 => pane.screen.view = View::Lyrics,
+                1 => pane.screen.view = View::Settings,
                 2 => pane.screen.help = true,
                 3 => pane.report.failures = 1,
                 4 => pane.report.wait_until_ms = u64::MAX,

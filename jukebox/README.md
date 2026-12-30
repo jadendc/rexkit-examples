@@ -70,7 +70,7 @@ Tabs on top lead to what is playing (Now), search, your library and the queue. C
 | `o` | Open in the Spotify app, or on the web |
 | `y` | Copy the link |
 | `z` | Sleep timer: off, 15, 30, 45, 60 minutes |
-| `l` | Lyrics |
+| `l` | Lyrics, over any screen |
 | `h` | History |
 | `u` | Back to the playlist, album or Liked Songs that plays, at the song playing or last picked (also `‹ Back to …` above the queue) |
 | `,` | Settings |
@@ -188,6 +188,16 @@ With Soloist chosen, playing starts it if it isn't running, and plays on this co
 `rexkit-jukebox normalize off|quiet|normal|loud|auto` sets its volume normalization, from the next time Jukebox starts it.
 
 ## Lyrics
+
+`l`, or `lyrics` in the player and the bar, opens and closes the lyrics on every screen. They take room of their own, and the bar stays. `esc` or their `‹ back` closes them; the wheel over them scrolls words that have no times.
+
+"Shown as" in the settings chooses between:
+
+- **side panel** (at first): at the right, while you go on browsing. A pane narrower than the panel and 44 columns more shows them full.
+- **full**: everything above the bar. Up, down, PgUp and PgDn scroll, `space` plays or pauses.
+- **bottom strip**: a few lines above the bar.
+
+The settings also have large half-block letters (only for plain Latin letters, digits and punctuation; other lines stay normal), bold, italic where your terminal shows it, alignment, line spacing, the lines of the strip, the width of the panel, the colors of the current line, the other lines and the background, and opacity. The font is Rex's own, and nothing shows through: opacity only fades the colors toward the background, or toward black where none is chosen. With "Plain symbols" on, letters are not enlarged.
 
 Lyrics are off. They come from [LRCLIB](https://lrclib.net), not from Spotify, and LRCLIB gets the title, artist, album and length of each song whose lyrics you look at. **Spotify's [Developer Policy](https://developer.spotify.com/personal/documentation/policy) (III.5) doesn't allow lyrics from another service, so Spotify may end your app's access.** To turn them on anyway: the settings, or `rexkit-jukebox lyrics on`.
 

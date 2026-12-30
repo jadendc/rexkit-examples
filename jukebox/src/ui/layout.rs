@@ -53,7 +53,9 @@ pub(super) struct Areas {
 /// The rows that the strip asks for: a title, and its lines with the space between them.
 fn strip_rows(look: &LyricLook) -> u16 {
     let lines = u16::from(look.strip_lines());
-    let tall = if look.large { LARGE } else { 1 };
+    // Plain symbols have no half blocks.
+    let large = look.large && !settings::get().plain;
+    let tall = if large { LARGE } else { 1 };
     1 + lines * tall + lines.saturating_sub(1) * u16::from(look.spacing())
 }
 

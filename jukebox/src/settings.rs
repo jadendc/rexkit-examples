@@ -113,8 +113,6 @@ fn choose(kept: &mut String, text: &str) {
     }
 }
 
-// Unused until the settings page and the overlay are built.
-#[allow(dead_code)]
 impl LyricLook {
     pub(crate) fn spacing(&self) -> u8 {
         self.spacing.min(SPACING)

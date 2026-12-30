@@ -1,4 +1,4 @@
-//! Going back to where a page, the settings or the lyrics were opened from: the same view and
+//! Going back to where a page or the settings were opened from: the same view and
 //! list, with its selection and scroll, through any number of pages.
 //!
 //! Everything that goes back looks the same, from `draw_page_header`: the button at the top left,
@@ -137,7 +137,6 @@ impl Spotify {
         match spot.view {
             View::List => self.restore_list(spot.list),
             View::Info => self.want_info(),
-            View::Lyrics => self.want_lyrics(),
             View::Player | View::Settings => {}
         }
     }
@@ -275,7 +274,7 @@ mod tests {
         click_back(&mut pane);
         assert_eq!(pane.page_uri(), "spotify:track:t");
         assert_eq!((pane.screen.picked, pane.screen.page_top), (1, 2));
-        // Through the settings and the lyrics, too.
+        // Through the settings, too.
         pane.open_settings();
         click_back(&mut pane);
         assert_eq!(pane.screen.view, View::Info);
@@ -308,14 +307,18 @@ mod tests {
     }
 
     #[test]
-    fn the_lyrics_go_back_to_the_list_they_came_from() {
+    fn closing_the_lyrics_leaves_the_list_as_it_was() {
         let mut pane = pane();
         pane.open(Source::Liked);
         arrive();
         pane.on_key(testing::key("Down"));
         let list = pane.screen.list.clone();
         pane.player_key("l");
-        click_back(&mut pane);
+        assert!(pane.screen.lyrics_open);
+        // Theirs is at the left of the panel.
+        let left = pane.body().0 + BACK_X;
+        pane.on_mouse(testing::mouse(MouseKind::Down, left, 1));
+        assert!(!pane.screen.lyrics_open);
         assert_eq!(
             (pane.screen.view, pane.screen.list.clone()),
             (View::List, list)

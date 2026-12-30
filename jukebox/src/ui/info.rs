@@ -48,12 +48,22 @@ struct Layout {
 
 /// Splits `text` into lines of at most `room` columns, between words where it can.
 pub(super) fn lines(text: &str, room: usize) -> Vec<String> {
+    lines_by(text, room, 1, width)
+}
+
+/// The same for letters that `measure` gives the width of, with `gap` columns for a space.
+pub(super) fn lines_by(
+    text: &str,
+    room: usize,
+    gap: usize,
+    measure: fn(&str) -> usize,
+) -> Vec<String> {
     let room = room.max(1);
     let mut lines = vec![String::new()];
     for word in text.split_whitespace() {
         let line = lines.last_mut().filter(|line| !line.is_empty());
         if let Some(line) = line {
-            if width(line) + 1 + width(word) <= room {
+            if measure(line) + gap + measure(word) <= room {
                 line.push(' ');
                 line.push_str(word);
                 continue;
@@ -62,9 +72,9 @@ pub(super) fn lines(text: &str, room: usize) -> Vec<String> {
         }
         // What is too long for a line, such as an address, goes over several.
         for letter in word.chars() {
-            let line = lines.last_mut().filter(|line| {
-                width(line) + width(letter.encode_utf8(&mut [0; 4])) <= room || line.is_empty()
-            });
+            let line = lines
+                .last_mut()
+                .filter(|line| line.is_empty() || measure(&format!("{line}{letter}")) <= room);
             match line {
                 Some(line) => line.push(letter),
                 None => lines.push(letter.to_string()),

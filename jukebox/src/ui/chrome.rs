@@ -273,7 +273,7 @@ impl Spotify {
     /// Goes where the tab under the click says. `false` if the click was not on the tabs' row.
     pub(super) fn click_tabs(&mut self, event: &MouseEvent) -> bool {
         let edits = self.screen.view == View::List && matches!(self.screen.mode, Mode::Edit(_));
-        let has_tabs = self.screen.view != View::Lyrics && !edits && !self.is_page();
+        let has_tabs = !edits && !self.is_page();
         if !has_tabs || event.kind != MouseKind::Down || event.y != TAB_ROW {
             return false;
         }
@@ -566,7 +566,10 @@ impl Spotify {
         if event.kind != MouseKind::Down {
             return true;
         }
-        // What it opens takes the place of what lies over the view.
+        // What it opens takes the place of what lies over the view, which hides the lyrics too.
+        if self.screen.help || self.screen.menu.is_some() {
+            self.close_overlay();
+        }
         self.screen.help = false;
         self.screen.menu = None;
         let pane = self.size.0;
@@ -822,10 +825,6 @@ mod tests {
             assert_eq!(pane.screen.view, View::Player);
         }
         assert_eq!(tabs(20).count(), 3);
-        // Not on the lyrics or the form, which have none.
-        let mut pane = playing();
-        pane.on_key(testing::key("l"));
-        assert!(!pane.click_tabs(&testing::mouse(MouseKind::Down, 10, TAB_ROW)));
     }
 
     #[test]
@@ -1241,7 +1240,7 @@ mod bar_tests {
                 assert_eq!(pane.screen.trail, [Source::Devices], "{columns}");
             }
             if let Some((pane, _)) = click(1, "lyrics") {
-                assert_eq!(pane.screen.view, View::Lyrics, "{columns}");
+                assert!(pane.screen.lyrics_open, "{columns}");
             }
             // The wheel and a press on the slider.
             let mut pane = playing(columns, false, 434_000);

@@ -6,6 +6,7 @@
 
 mod actions;
 mod back;
+mod big;
 mod chrome;
 mod columns;
 mod edit;
@@ -14,6 +15,7 @@ mod help;
 mod info;
 mod layout;
 mod list;
+mod lyric_settings;
 mod lyrics;
 mod menu;
 mod nav;
@@ -73,7 +75,6 @@ enum View {
     #[default]
     Player,
     List,
-    Lyrics,
     /// The page of a song or artist.
     Info,
     Settings,
@@ -181,6 +182,9 @@ struct Screen {
     /// The first line that the overlay shows of lyrics without times.
     #[serde(default)]
     lyrics_top: usize,
+    /// The song that it was scrolled for.
+    #[serde(default)]
+    lyrics_of: String,
     /// The end time shows how long is left.
     #[serde(default)]
     remaining: bool,
@@ -384,9 +388,6 @@ impl Spotify {
         self.screen.view = view;
         self.screen.mode = Mode::Browse;
         self.screen.list = List::default();
-        if view == View::Lyrics {
-            self.want_lyrics();
-        }
         self.uncover();
     }
 
@@ -555,7 +556,7 @@ impl Spotify {
                 self.screen.help_top = 0;
                 None
             }
-            "z" if self.screen.view != View::Lyrics => {
+            "z" => {
                 let until = sleep::cycle();
                 if until.is_some() {
                     self.start(&["sleep"]);
@@ -661,7 +662,6 @@ impl Spotify {
             View::Player => self.draw_player(frame),
             View::List if matches!(self.screen.mode, Mode::Edit(_)) => self.draw_edit(frame),
             View::List => self.draw_list(frame),
-            View::Lyrics => self.draw_lyrics(frame),
             View::Info => self.draw_info(frame),
             View::Settings => self.draw_settings(frame),
         }
@@ -754,7 +754,6 @@ impl RexBlock for Spotify {
                 self.want_app();
                 self.want_up_next();
             }
-            View::Lyrics => self.want_lyrics(),
             View::List | View::Info | View::Settings => {}
         }
         if self.screen.lyrics_open {
@@ -774,6 +773,10 @@ impl RexBlock for Spotify {
         self.keep_place();
         // Whoever types has taken over.
         self.screen.aim = None;
+        // On every screen, those over the view too.
+        if self.lyrics_toggle_key(&event) {
+            return;
+        }
         if self.screen.help {
             return self.help_key(&event);
         }
@@ -788,7 +791,6 @@ impl RexBlock for Spotify {
             View::List => self.key_in_list(&event),
             _ if event.ctrl || event.alt => {}
             View::Player => self.player_key(&event.key),
-            View::Lyrics => self.lyrics_key(&event.key),
             View::Info => self.info_key(&event.key),
             View::Settings => self.settings_key(&event.key),
         }
@@ -869,8 +871,7 @@ impl RexBlock for Spotify {
             View::Player => self.player_mouse(&event),
             View::List if matches!(self.screen.mode, Mode::Edit(_)) => self.edit_mouse(&event),
             View::List => self.list_mouse(&event),
-            View::Lyrics if nav::over_back(&event) => self.go_back(),
-            View::Lyrics | View::Info | View::Settings => {}
+            View::Info | View::Settings => {}
         }
     }
 
