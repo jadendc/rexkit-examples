@@ -126,7 +126,7 @@ pub(crate) fn run(words: &[&str]) -> bool {
 
 /// Adding to the queue and shuffling change what plays next.
 fn requeued(words: &[&str]) {
-    if matches!(words.first(), Some(&("queue" | "shuffle"))) {
+    if matches!(words.first(), Some(&("queue" | "shuffle" | "shuffled"))) {
         // Asked for too soon, Spotify would answer as before.
         sys::sleep(SETTLE);
         UpNext::stale();
@@ -388,6 +388,20 @@ fn resume(device: &str, last: Option<&Playback>) -> Result<(), Error> {
     }
 }
 
+/// Plays `uri` with shuffle on. Shuffle is set first, so that the first song is chosen by chance
+/// too. With no device active that fails, or with one given it may be for another, so then it is
+/// set after.
+fn shuffled(uri: &str, device: Option<&str>) -> Result<(), Error> {
+    let shuffle = || api::control(&["shuffle", "true"]).unwrap_or(Ok(()));
+    let early = device.is_none() && shuffle().is_ok();
+    api::start(uri, None, 0, device)?;
+    if early {
+        Ok(())
+    } else {
+        shuffle()
+    }
+}
+
 /// Tells Spotify to change something. `None` if `words` aren't a command.
 fn change(words: &[&str], device: Option<&str>) -> Option<Result<(), Error>> {
     Some(match *words {
@@ -404,6 +418,7 @@ fn change(words: &[&str], device: Option<&str>) -> Option<Result<(), Error>> {
             from.parse().unwrap_or_default(),
             device,
         ),
+        ["shuffled", uri] => shuffled(uri, device),
         ["transfer", id] => {
             let playing = Report::load().playback.is_none_or(|now| now.playing);
             api::transfer(id, playing)

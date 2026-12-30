@@ -31,7 +31,7 @@ const TEXT_X: u16 = 3 + thumbs::COLUMNS + 1;
 
 impl Spotify {
     /// The first row of the list, under the header of a playlist where there is one.
-    fn rows_from(&self) -> u16 {
+    pub(super) fn rows_from(&self) -> u16 {
         ROWS_FROM + self.header_rows()
     }
 
@@ -133,6 +133,7 @@ impl Spotify {
         self.screen.mode = Mode::Search;
         self.screen.trail.clear();
         self.screen.tab = Tab::default();
+        self.screen.recent_at = 0;
         self.unsorted();
         self.new_listing(Listing::default());
     }
@@ -292,7 +293,8 @@ impl Spotify {
             below += own + after;
             let found = &listing.rows[rows[at]];
             let mark = self.row_mark(found, playing);
-            let plays = mark.is_some();
+            // A pin is marked, but its row stays as the others.
+            let plays = mark == Some("▸");
             if let Some(mark) = mark {
                 frame.print_styled(1, row, mark, Style::plain().fg(accent()));
             }
@@ -335,6 +337,7 @@ impl Spotify {
     const fn hints(&self, source: Option<&Source>) -> &'static str {
         match (&self.screen.mode, source) {
             (Mode::Search, _) => "enter search · tab type · esc back",
+            (_, None) => "enter search · x forget · ? help",
             (Mode::Filter, _) => "enter keeps · esc clears",
             (_, Some(Source::Devices)) => "enter play here · ? help",
             (_, Some(Source::AddTo { .. })) => "enter add · ? help",

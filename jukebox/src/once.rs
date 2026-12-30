@@ -44,6 +44,8 @@ fn what(words: &[&str]) -> Option<(String, String)> {
     let here = words.first() == Some(&HERE);
     let (slot, key) = match *words.get(usize::from(here)..)? {
         ["start", uri, ..] => ("play".to_owned(), uri),
+        // Not the same as playing it in its order.
+        ["shuffled", uri] => return Some(("play".to_owned(), format!("shuffled {uri}"))),
         ["songs" | "liked" | "jump", uris, ..] => {
             ("play".to_owned(), uris.split(',').next().unwrap_or(uris))
         }

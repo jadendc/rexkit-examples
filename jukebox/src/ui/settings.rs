@@ -3,7 +3,7 @@
 use super::{
     chrome::accent_fill,
     nav::{draw_page_header, over_back},
-    Spotify, View,
+    recent, Spotify, View,
 };
 use crate::{
     cover,
@@ -53,6 +53,8 @@ enum Key {
     Pictures,
     Step,
     Explicit,
+    Recent,
+    Forget,
     Player,
     Loudness,
     Sleep,
@@ -117,6 +119,7 @@ fn change(settings: &mut Settings, key: Key, by: isize) {
         Key::Compact => flip(&mut settings.compact),
         Key::Pictures => flip(&mut settings.pictures_off),
         Key::Explicit => flip(&mut settings.hide_explicit),
+        Key::Recent => flip(&mut settings.recent_off),
         Key::Accent => {
             let colors = COLORS.map(|(_, color)| color);
             let now = settings.accent();
@@ -131,7 +134,7 @@ fn change(settings: &mut Settings, key: Key, by: isize) {
             to.clone_into(&mut settings.normalize);
         }
         // Not kept in the settings.
-        Key::Custom | Key::Sleep | Key::Defaults => {}
+        Key::Custom | Key::Sleep | Key::Defaults | Key::Forget => {}
     }
 }
 
@@ -213,6 +216,13 @@ impl Spotify {
                 switch(now.hide_explicit),
                 &["Left out of lists, and skipped while Jukebox is open: a second or two may be heard, up to ten if started elsewhere. Spotify's own explicit filter, in its app, is the reliable block."],
             ),
+            row(
+                Key::Recent,
+                "Recent searches",
+                switch(!now.recent_off),
+                &["The last ten, kept on this computer only."],
+            ),
+            row(Key::Forget, "Clear searches", format!("{} kept", recent::kept().len()), &[]),
             row(Key::Player, "Plays on", player, &overridden),
             row(Key::Loudness, "Soloist loudness", loudness, &["From the next Soloist start."]),
             row(
@@ -346,6 +356,7 @@ impl Spotify {
                     self.start(&["sleep"]);
                 }
             }
+            Some(Key::Forget) => recent::clear(),
             Some(Key::Defaults) => {
                 let armed = self.screen.restoring;
                 self.screen.restoring = !armed;

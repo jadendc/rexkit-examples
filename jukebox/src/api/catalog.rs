@@ -388,7 +388,7 @@ fn about(source: &Source) -> Option<About> {
     let path = match source {
         Source::Album { uri, .. } => format!("albums/{}", id(uri)),
         Source::Playlist { uri, .. } => {
-            format!("playlists/{}?fields=description,public", id(uri))
+            format!("playlists/{}?fields=description,public,images", id(uri))
         }
         _ => return None,
     };

@@ -60,8 +60,9 @@ const ORDERED: [&str; 7] = [
 ];
 /// Commands after which a seek from before no longer counts. But for the first two, which set it
 /// themselves, neither does a play or pause.
-const MOVES: [&str; 10] = [
+const MOVES: [&str; 11] = [
     "play", "pause", "next", "previous", "start", "songs", "liked", "jump", "transfer", "device",
+    "shuffled",
 ];
 /// The color that the user chose to mark things with.
 fn accent() -> String {

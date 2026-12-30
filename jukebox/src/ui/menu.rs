@@ -9,7 +9,7 @@ use super::{
     chrome::accent_fill,
     line,
     nav::{draw_page_header, over_back},
-    truncate, Spotify, View,
+    pins, truncate, Spotify, View,
 };
 use crate::{
     api::{Found, Source},
@@ -50,6 +50,7 @@ enum Act {
     Browse,
     Copy,
     Remove,
+    Pin,
     Close,
 }
 
@@ -170,6 +171,12 @@ impl Spotify {
         };
         let link = desktop::link(&item.uri).is_some();
         let image = !menu.image.is_empty();
+        let library = self.screen.trail.last() == Some(&Source::Library);
+        let pin = if pins::is_pinned(&item.uri) {
+            "Unpin"
+        } else {
+            "Pin to the top"
+        };
         let choices = if menu.cover {
             vec![
                 (Act::CopyImage, "Copy image", image),
@@ -180,6 +187,7 @@ impl Spotify {
         } else {
             vec![
                 (Act::Play, "Play", true),
+                (Act::Pin, pin, kind == "playlist" && library),
                 (Act::Like, like, kind != "chapter"),
                 (Act::Queue, "Add to queue", sounds),
                 (Act::Add, "Add to a playlist", sounds),
@@ -235,6 +243,7 @@ impl Spotify {
                 self.start_playing(&["start", &item.uri, &context, "0"]);
             }
             Act::Like => self.like(&item.uri),
+            Act::Pin => self.toggle_pin(&item.uri),
             Act::Queue => {
                 self.start(&["queue", &item.uri]);
             }
@@ -585,7 +594,8 @@ mod tests {
         pane.on_key(testing::key("."));
         assert!(pane.screen.menu.is_some());
         pane.on_key(testing::key("Esc"));
-        let mut right = testing::mouse(MouseKind::Down, 10, 5);
+        // The first row, under the header of the playlist.
+        let mut right = testing::mouse(MouseKind::Down, 10, pane.rows_from());
         right.button = Some("right".to_owned());
         pane.on_mouse(right);
         assert!(pane.screen.menu.is_some(), "{}", testing::screen(&pane));

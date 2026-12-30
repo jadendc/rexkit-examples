@@ -102,12 +102,14 @@ On the volume slider, `♪ ━━━━━●─────  60%`, click or dra
 | `x` | In a playlist: remove the song (press twice). Every copy of it goes |
 | `[`, `]` | In a playlist: move the song up or down, when it isn't sorted or filtered |
 | `z` | Sleep timer |
+| `P` | In your library: pin the playlist to the top, or unpin it |
+| down, `x` | On the empty Search screen: go to the recent searches, forget the selected one |
 
 `space`, `n` and the other playback keys work in the player, not in lists. Go back with `esc` to use them.
 
 Pressing the same again while it is under way, or within two seconds, does nothing: a burst of clicks starts a song once. A different song picked meanwhile wins.
 
-While something plays or is paused, a bar at the bottom of every view shows it: on the left the cover, title (with `♥` when saved), artist and, for Soloist, the quality; in the middle shuffle, previous, play or pause, next and repeat over the progress bar; on the right lyrics, queue, devices and the volume slider. All of it can be clicked. A narrower pane drops the words on the right first, then shuffle and repeat. The row that plays is marked `▸`. In a pane narrower than 60 columns or shorter than 14 rows the bar is one row, and one shorter than 8 rows has none. `? help` and `, settings` are beside the tabs (`?` and `,` where there is less room).
+While something plays or is paused, a bar at the bottom of every view shows it: on the left the cover, title (with `♥` when saved), artist and, for Soloist, the quality; in the middle shuffle, previous, play or pause, next and repeat over the progress bar; on the right lyrics, queue, devices and the volume slider. All of it can be clicked. A narrower pane drops the words on the right first, then shuffle and repeat. The row that plays, and the playlist or album that plays, is marked `▸`. In a pane narrower than 60 columns or shorter than 14 rows the bar is one row, and one shorter than 8 rows has none. `? help` and `, settings` are beside the tabs (`?` and `,` where there is less room).
 
 Unfollowing a playlist of your own is how Spotify deletes it.
 
@@ -117,6 +119,9 @@ Unfollowing a playlist of your own is how Spotify deletes it.
 - A History tab (`h`): the songs played last, as Spotify keeps them, which leaves out those skipped early and shows each once.
 - Your library: liked songs, saved albums, followed artists, recently played, top songs and artists, saved episodes, podcasts, audiobooks and playlists. More rows load as you reach the bottom. Sort and filter cover up to the first 500.
 - Playlists: make one (private), add, remove and move songs, and change the name, description, public or private, and cover.
+- An open playlist starts with its cover, name, song count and total time (once every row is loaded), and buttons to play or shuffle it.
+- Pinned playlists (`P`, or "Pin to the top" in the actions menu) stay above the others in your library, marked `*`. One further down than the rows loaded so far moves up once it loads.
+- The empty Search screen lists your last ten searches: click one or choose it with down and `enter`. They are kept on this computer only; the settings clear them or turn them off.
 - The queue, and a choice of device. A tall player also lists the songs around the one that plays (`▸`): those of the playlist, album or Liked Songs, in its own order and numbered. Scroll with the wheel or `j` and `k`; it returns when the song changes. Click a song to play it, or the heading to open the queue. A line marks where the list ends, when its last song shows. With shuffle on, the songs before stay in the list's order under "Earlier in …", and what follows is the queue, under "Up next · shuffled"; without a playlist or album, only the queue shows. A song picked from the queue, there or in its list, plays at once: within the playlist or album if that has it, and else followed by the songs listed after it.
 - A song from a playlist or album plays within it, and a liked one within Liked Songs. Recently played, top songs, and episodes go on with the next 50 of their list.
 - Episodes go on from where you left them.

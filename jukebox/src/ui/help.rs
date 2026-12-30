@@ -37,6 +37,8 @@ const KEYS: &[(&str, &str)] = &[
     ("x  [ ]", "remove from the playlist, move up or down"),
     ("c  m", "new playlist, edit playlist"),
     ("a  t", "album, first artist of the row"),
+    ("P", "pin or unpin a playlist in your library"),
+    ("down  x", "recent searches: choose one, forget it"),
     ("o  y", "open in Spotify, copy the link"),
     ("s  S", "sort, reverse"),
     ("v", "filter: enter keeps it, esc clears it"),
