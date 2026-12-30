@@ -1,7 +1,8 @@
 //! Seeking with the mouse, on the player's progress bar and the one under a list. A press and a drag
-//! only move what is shown. Letting go seeks, once.
+//! only move what is shown. Letting go seeks, once. A press on the end time, after either bar, turns
+//! it into the time left and back.
 
-use super::{Spotify, View};
+use super::{player::clock, Spotify, View};
 use crate::store::now_ms;
 use rexkit_block::{MouseEvent, MouseKind};
 use serde::{Deserialize, Serialize};
@@ -53,13 +54,30 @@ impl Spotify {
 
     /// The bar that can be seeked on: the one at the bottom with `foot`, else the player's.
     pub(super) fn seek_bar(&self, foot: bool) -> Option<Bar> {
+        self.shown_bar(foot)
+            .filter(|bar| bar.cells > 0 && self.can_seek())
+    }
+
+    /// The progress bar there, whether or not it may seek.
+    fn shown_bar(&self, foot: bool) -> Option<Bar> {
         let covered = self.screen.help || self.screen.menu.is_some() || self.view_hidden();
-        let bar = match self.screen.view {
+        match self.screen.view {
             _ if foot => self.now_bar_progress(self.size),
             View::Player if !covered => self.player_bar(self.body()),
             _ => None,
+        }
+    }
+
+    /// Whether `column` and `row` are on the time after the bar, with its sign.
+    fn over_end_time(&self, foot: bool, (column, row): (u16, u16)) -> bool {
+        let Some(playback) = &self.report.playback else {
+            return false;
         };
-        bar.filter(|bar| bar.cells > 0 && self.can_seek())
+        let cells = u16::try_from(clock(playback.duration_ms).len()).unwrap_or(0) + 1;
+        self.shown_bar(foot).is_some_and(|bar| {
+            let from = bar.x + bar.cells + 1;
+            row == bar.y && (from..from + cells).contains(&column)
+        })
     }
 
     /// Takes a press on the bar and what follows of that drag. `false` if the event is neither.
@@ -79,6 +97,10 @@ impl Spotify {
         let (duration, uri) = (playback.duration_ms, playback.uri.clone());
         let foot = held.unwrap_or_else(|| event.y >= self.footer_top());
         let held = held.is_some();
+        if event.kind == MouseKind::Down && self.over_end_time(foot, (event.x, event.y)) {
+            self.screen.remaining = !self.screen.remaining;
+            return true;
+        }
         let Some(bar) = self.seek_bar(foot) else {
             return false;
         };
@@ -235,6 +257,31 @@ mod tests {
         press(&mut pane);
         mouse(&mut pane, MouseKind::ScrollUp, 1, 1);
         assert!(row(&pane, bar.y).contains("━● 3:20"));
+    }
+
+    #[test]
+    fn a_click_on_the_end_time_shows_what_is_left() {
+        for (view, columns) in [("w", 80), ("w", 30), ("b", 80)] {
+            let mut pane = pane(view, columns);
+            if let Some(now) = &mut pane.report.playback {
+                now.disallows = vec!["seeking".to_owned()];
+            }
+            let found = pane.shown_bar(view == "b");
+            assert!(found.is_some(), "{view} {columns}");
+            let (x, y) = found.map_or((0, 0), |bar| (bar.x + bar.cells + 1, bar.y));
+            assert!(row(&pane, y).contains(" 3:20"), "{view} {columns}");
+            mouse(&mut pane, MouseKind::Down, x, y);
+            mouse(&mut pane, MouseKind::Up, x, y);
+            assert!(row(&pane, y).contains("-3:00"), "{}", row(&pane, y));
+            // On its last column, the sign's included.
+            mouse(&mut pane, MouseKind::Down, x + 4, y);
+            assert!(!row(&pane, y).contains("-3:00"), "{view} {columns}");
+            mouse(&mut pane, MouseKind::Down, x + 5, y);
+            assert!(!pane.screen.remaining);
+            assert_eq!(seeks(), Vec::<String>::new());
+            pane.report.playback = None;
+            assert!(!pane.over_end_time(view == "b", (x, y)));
+        }
     }
 
     #[test]

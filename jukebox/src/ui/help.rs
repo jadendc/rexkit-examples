@@ -25,6 +25,10 @@ const KEYS: &[(&str, &str)] = &[
     ("/  b  q  l", "search, library, queue, lyrics"),
     ("click", "tabs, buttons, progress bar, device"),
     ("click wheel", "set or step the volume slider"),
+    ("click − +", "volume by one step, set in settings"),
+    ("click ♪", "mute, or back to the volume before"),
+    ("click end time", "show the time left, or the length"),
+    ("click ? ⚙", "help, settings: top right"),
     ("f  i", "save, add to a playlist"),
     ("a  t", "album, artist"),
     ("", "List"),
@@ -51,8 +55,6 @@ const KEYS: &[(&str, &str)] = &[
     ("space", "play or pause"),
     ("l  esc", "go back"),
 ];
-/// Where the link to the settings is, beside the title, so that a narrow pane has one too.
-pub(super) const SETTINGS_COLUMN: u16 = 20;
 /// The first row of the keys.
 const KEYS_ROW: u16 = 3;
 /// Where the words about each key start.
@@ -72,13 +74,6 @@ impl Spotify {
             "esc back"
         };
         draw_page_header(frame, "Help", keys);
-        line(
-            frame,
-            SETTINGS_COLUMN,
-            1,
-            ", settings",
-            Style::plain().fg(accent()),
-        );
         let shown = KEYS.iter().skip(self.screen.help_top).take(rows);
         for (row, &(key, about)) in (KEYS_ROW..).zip(shown) {
             if key.is_empty() {

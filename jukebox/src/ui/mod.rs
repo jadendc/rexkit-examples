@@ -838,13 +838,12 @@ impl RexBlock for Spotify {
         if self.click_now_bar(&event) {
             return;
         }
+        if self.click_corner(&event) {
+            return;
+        }
         if self.screen.help {
-            let link = help::SETTINGS_COLUMN..help::SETTINGS_COLUMN + 10;
             if nav::over_back(&event) {
                 self.screen.help = false;
-            } else if event.kind == MouseKind::Down && event.y == 1 && link.contains(&event.x) {
-                self.screen.help = false;
-                self.open_settings();
             }
             return;
         }

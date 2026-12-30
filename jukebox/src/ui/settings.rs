@@ -453,11 +453,9 @@ const fn ascii(glyph: char) -> char {
         '◂' | '‹' => '<',
         '▮' => '|',
         '━' | '╾' => '=',
-        '─' | '·' => '-',
-        '●' => 'O',
+        '─' | '·' | '●' => 'O',
         '♪' => 'V',
-        '♥' => '*',
-        '♡' => '+',
+        '♥' | '♡' => '+',
         '⋯' => ':',
         '░' | '…' => '.',
         '↓' => 'v',
@@ -538,12 +536,12 @@ mod tests {
         assert_eq!(pane.screen.view, View::Player);
         press(&mut pane, &["b", ",", ","]);
         assert_eq!(pane.screen.view, View::List);
-        // The link at the foot of the player, and the line of keys to go back.
+        // The button at the top right, and the way back.
         let mut pane = self::pane();
         let link = frame(&pane)
             .ops
             .into_iter()
-            .find(|op| op.spans.iter().any(|span| span.text == ", settings"));
+            .find(|op| op.spans.iter().any(|span| span.text == " ⚙ "));
         let (x, y) = link.map_or((0, 0), |op| (op.x, op.y));
         pane.on_mouse(testing::mouse(MouseKind::Down, x, y));
         assert_eq!(pane.screen.view, View::Settings);

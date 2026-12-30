@@ -1,5 +1,5 @@
-//! What is around the views and shared by them: the tabs on top, filled buttons, and under a list
-//! what is playing.
+//! What is around the views and shared by them: the tabs on top, the buttons for the help and the
+//! settings at the top right, filled buttons, and under a list what is playing.
 //!
 //! ```text
 //! wide    cover  title                   prev play next
@@ -32,11 +32,12 @@ pub(super) const NARROW: u16 = 60;
 const BAR_FROM_HEIGHT: u16 = 14;
 /// With fewer lines than this, there is no bar at all.
 const BAR_AT_ALL: u16 = 8;
-/// The ways to the help and the settings, after the tabs: the longest that fits shows.
-const LINKS: [[(&str, &str); 2]; 2] = [
-    [("? help", "?"), (", settings", ",")],
-    [("?", "?"), (",", ",")],
-];
+/// The buttons for the help and the settings, the roomy ones first: two labels, the columns between
+/// them and the ones left after them. The glyphs have room around them, should one show wide.
+type Corner = (&'static str, &'static str, u16, u16);
+const ICONS: [Corner; 2] = [(" ? ", " ⚙ ", 0, 0), ("?", "⚙", 1, 1)];
+/// In words, where special glyphs are off.
+const WORDS: [Corner; 2] = [(" help ", " settings ", 0, 0), ("?", ",", 1, 1)];
 const CREDIT: &str = "Content from Spotify";
 /// Where the title and artist of the wide bar start.
 pub(super) const BAR_TEXT: u16 = 3 + cover::TINY + 1;
@@ -166,7 +167,13 @@ pub(super) fn bar_spans(at: u64, of: u64, length: u16) -> [Span; 2] {
 }
 
 /// The time so far, a bar of `length` cells with a knob, and the whole time.
-pub(super) fn progress_spans(progress_ms: u64, duration_ms: u64, length: u16) -> Vec<Span> {
+/// With `remaining`, what is left of it takes the place of the whole time.
+pub(super) fn progress_spans(
+    progress_ms: u64,
+    duration_ms: u64,
+    length: u16,
+    remaining: bool,
+) -> Vec<Span> {
     let dim = Style::plain().dim();
     let end = clock(duration_ms);
     // As wide as the whole time, so that the bar stays where it is.
@@ -175,6 +182,11 @@ pub(super) fn progress_spans(progress_ms: u64, duration_ms: u64, length: u16) ->
     if length > 0 {
         spans.extend(bar_spans(progress_ms, duration_ms, length));
     }
+    let end = if remaining {
+        format!("-{}", clock(duration_ms.saturating_sub(progress_ms)))
+    } else {
+        end
+    };
     spans.push(Span::styled(format!(" {end}"), dim));
     spans
 }
@@ -185,40 +197,41 @@ pub(super) fn print_to(frame: &mut Frame, (x, y): (u16, u16), end: u16, text: &s
     frame.print_styled(x, y, truncate(text, room), style);
 }
 
-/// Whether the row of the tabs has room to say where all this comes from.
-pub(super) fn credits_on_tabs(pane: u16) -> bool {
-    let after = |(x, label, _): (u16, &str, &str)| usize::from(x) + width(label);
-    let end = links(pane).or_else(|| tabs(pane).last()).map_or(0, after);
-    usize::from(pane).saturating_sub(width(CREDIT) + 1) > end + 1
-}
-
-/// The last of the links after the tabs, where there is room for them.
-fn links(pane: u16) -> Option<(u16, &'static str, &'static str)> {
-    link_row(pane).last().copied()
-}
-
-/// The links after the tabs, each with its column and key.
-fn link_row(pane: u16) -> Vec<(u16, &'static str, &'static str)> {
-    let end = tabs(pane).last();
-    let end = end.map_or(0, |(x, label, _)| {
-        x + u16::try_from(width(label)).unwrap_or(0)
-    });
-    LINKS
-        .iter()
-        .find_map(|links| {
-            let mut x = end + 1;
-            let row: Vec<_> = links
-                .iter()
-                .map(|&(label, key)| {
-                    let at = x;
-                    x += u16::try_from(width(label)).unwrap_or(0) + 1;
-                    (at, label, key)
-                })
-                .collect();
-            // A column is left at the right.
-            (x <= pane + 1 && tabs(pane).count() == TABS.len()).then_some(row)
+/// The buttons at the top right of a pane this wide, each with its column, label and key. The same
+/// on every screen, so they go by what clears the tabs.
+pub(super) fn corner(pane: u16) -> Vec<(u16, &'static str, &'static str)> {
+    let cells = |label: &str| u16::try_from(width(label)).unwrap_or(0);
+    let forms = if crate::settings::get().plain {
+        WORDS
+    } else {
+        ICONS
+    };
+    forms
+        .into_iter()
+        .find_map(|(help, settings, between, after)| {
+            let last = (pane + 1).checked_sub(cells(settings) + after)?;
+            let first = last.checked_sub(cells(help) + between)?;
+            (first >= after_tabs(pane)).then(|| vec![(first, help, "?"), (last, settings, ",")])
         })
         .unwrap_or_default()
+}
+
+/// The first column after the tabs and a gap.
+fn after_tabs(pane: u16) -> u16 {
+    let end = |(x, label, _): (u16, &str, &str)| x + u16::try_from(width(label)).unwrap_or(0);
+    tabs(pane).last().map_or(1, end) + 1
+}
+
+/// Where the row of the tabs says where all this comes from, if it has room: before the buttons.
+fn credit_column(pane: u16) -> Option<u16> {
+    let right = corner(pane).first().map_or(pane, |button| button.0);
+    let x = right.checked_sub(u16::try_from(width(CREDIT)).unwrap_or(0) + 1)?;
+    (x >= after_tabs(pane)).then_some(x)
+}
+
+/// Whether the row of the tabs has room to say where all this comes from.
+pub(super) fn credits_on_tabs(pane: u16) -> bool {
+    credit_column(pane).is_some()
 }
 
 /// The tabs that fit whole, each with its column and key.
@@ -260,36 +273,48 @@ impl Spotify {
             };
             frame.print_styled(x, TAB_ROW, label, style);
         }
-        for (x, label, _) in link_row(frame.width) {
-            frame.print_styled(x, TAB_ROW, label, Style::plain().dim());
+        for (x, label, _) in corner(frame.width) {
+            frame.print_styled(x, TAB_ROW, label, Style::plain().fg(accent()));
         }
-        if credits_on_tabs(frame.width) {
-            let x = usize::from(frame.width).saturating_sub(width(CREDIT) + 1);
-            let x = u16::try_from(x).unwrap_or(0);
+        if let Some(x) = credit_column(frame.width) {
             frame.print_styled(x, TAB_ROW, CREDIT, Style::plain().dim());
         }
     }
 
+    /// Whether the first row has the tabs, rather than the header of a page.
+    fn has_tabs(&self) -> bool {
+        let screen = &self.screen;
+        let edits = screen.view == View::List && matches!(screen.mode, Mode::Edit(_));
+        let tabbed = matches!(screen.view, View::Player | View::List);
+        !screen.help && screen.menu.is_none() && tabbed && !edits && !self.is_page()
+    }
+
+    /// The buttons at the top right of every screen. `false` if the click was on neither.
+    pub(super) fn click_corner(&mut self, event: &MouseEvent) -> bool {
+        if event.kind != MouseKind::Down || event.y != TAB_ROW {
+            return false;
+        }
+        match clicked(&corner(self.body().0), event.x) {
+            Some("?") => {
+                self.screen.help = !self.screen.help;
+                self.screen.help_top = 0;
+            }
+            Some(_) => {
+                self.screen.help = false;
+                self.screen.menu = None;
+                self.open_settings();
+            }
+            None => return false,
+        }
+        true
+    }
+
     /// Goes where the tab under the click says. `false` if the click was not on the tabs' row.
     pub(super) fn click_tabs(&mut self, event: &MouseEvent) -> bool {
-        let edits = self.screen.view == View::List && matches!(self.screen.mode, Mode::Edit(_));
-        let has_tabs = self.screen.view != View::Lyrics && !edits && !self.is_page();
-        if !has_tabs || event.kind != MouseKind::Down || event.y != TAB_ROW {
+        if !self.has_tabs() || event.kind != MouseKind::Down || event.y != TAB_ROW {
             return false;
         }
         let pane = self.body().0;
-        match clicked(&link_row(pane), event.x) {
-            Some("?") => {
-                self.screen.help = true;
-                self.screen.help_top = 0;
-                return true;
-            }
-            Some(_) => {
-                self.open_settings();
-                return true;
-            }
-            None => {}
-        }
         match clicked(&tabs(pane).collect::<Vec<_>>(), event.x) {
             Some("") if self.screen.view != View::Player => {
                 self.screen.trail.clear();
@@ -406,6 +431,7 @@ impl Spotify {
                 y: bar.y,
                 cells,
                 volume,
+                buttons: true,
             });
             let named = words.iter().map(|&at| EXTRAS[at]);
             let mut all: u16 = named
@@ -524,7 +550,8 @@ impl Spotify {
             // The time so far goes before the bar.
             let time = width(&clock(playback.duration_ms));
             let from = bar.x.saturating_sub(u16::try_from(time).unwrap_or(0) + 1);
-            let spans = progress_spans(progress, playback.duration_ms, bar.cells);
+            let left = self.screen.remaining;
+            let spans = progress_spans(progress, playback.duration_ms, bar.cells, left);
             frame.print(from, bar.y, spans);
         }
         let (words, slider) = self.bar_right((frame.width, frame.height));
@@ -877,16 +904,42 @@ mod tests {
                 assert!(pane.screen.menu.is_none() && !pane.screen.help, "{at}");
             }
         }
-        // The settings are beside the tabs, however narrow.
-        for columns in [100, 60, 44, 40, 30] {
-            let mut pane = playing();
-            pane.on_resize(columns, 24);
-            let link = link_row(columns).into_iter().find(|link| link.2 == ",");
-            let x = link.map_or(0, |link| link.0);
-            assert!(x > 0 && x <= columns, "{columns}");
-            pane.on_mouse(testing::mouse(MouseKind::Down, x, TAB_ROW));
-            assert_eq!(pane.screen.view, View::Settings, "{columns}");
+    }
+
+    #[test]
+    fn help_and_settings_are_at_the_top_right_of_every_screen() {
+        for plain in [false, true] {
+            assert!(crate::settings::update(|settings| settings.plain = plain).is_ok());
+            for columns in [100, 80, 60, 44, 30] {
+                for key in ["w", "b", ",", "?", "."] {
+                    crate::once::forget();
+                    let mut pane = playing();
+                    pane.on_resize(columns, 24);
+                    pane.on_key(testing::key(key));
+                    let at = format!("{plain} {columns} {key}");
+                    let buttons = corner(columns);
+                    assert_eq!(buttons.len(), 2, "{at}");
+                    let drawn = frame(&pane, columns, 24);
+                    assert_fits(&drawn);
+                    for &(x, label, _) in &buttons {
+                        let shows = |op: &DrawOp| op.y == 1 && op.x == x;
+                        assert!(drawn.ops.iter().any(shows), "{at} {label}");
+                    }
+                    let helped = pane.screen.help;
+                    let click = |x| testing::mouse(MouseKind::Down, x, TAB_ROW);
+                    pane.on_mouse(click(buttons[0].0));
+                    assert_eq!(pane.screen.help, !helped, "{at}");
+                    let settings = buttons[1];
+                    let end = settings.0 + u16::try_from(width(settings.1)).unwrap_or(0) - 1;
+                    pane.on_mouse(click(end));
+                    assert_eq!(pane.screen.view, View::Settings, "{at}");
+                    assert!(!pane.screen.help && pane.screen.menu.is_none(), "{at}");
+                }
+            }
         }
+        assert_eq!(corner(3), []);
+        // Said on the row of the tabs where there is room, and else on the last line.
+        assert!(credits_on_tabs(100) && !credits_on_tabs(60));
     }
 
     #[test]
@@ -1258,6 +1311,14 @@ mod bar_tests {
                 pane.report.playback.as_ref().and_then(|now| now.volume),
                 Some(100)
             );
+            // The end time shows what is left, and back.
+            let end = pane.now_bar_progress(pane.size);
+            let (x, row) = end.map_or((0, 0), |bar| (bar.x + bar.cells + 1, bar.y));
+            pane.on_mouse(testing::mouse(MouseKind::Down, x, row));
+            let shown = self::bar(&pane)[1].clone();
+            assert!(shown.contains("-4:3") || shown.contains("-4:36"), "{shown}");
+            pane.on_mouse(testing::mouse(MouseKind::Down, x, row));
+            assert!(self::bar(&pane)[1].contains("7:14"));
             // And on the progress bar.
             let found = pane.now_bar_progress(pane.size);
             let (x, row) = found.map_or((0, 0), |found| (found.x, found.y));

@@ -79,7 +79,7 @@ Tabs on top lead to what is playing (Now), search, your library and the queue. C
 
 You can also click the buttons (lyrics among them), shuffle and repeat, the progress bar and the device's name. On the progress bar, here and in the bar, you can also drag: the song moves once, where you let go.
 
-On the volume slider, `♪ ━━━━━●─────  60%`, click or drag to set the volume and turn the wheel over it to step by 5%, as the keys do. A narrow pane shows only the number, and a device without a volume shows neither.
+On the volume slider, `♪ ━━━━━●───── − 60% +`, click or drag to set the volume and turn the wheel over it to step by 5%, as the keys do. A narrow pane shows only the number, and a device without a volume shows neither.
 
 ### Lists
 
@@ -107,7 +107,9 @@ On the volume slider, `♪ ━━━━━●─────  60%`, click or dra
 
 Pressing the same again while it is under way, or within two seconds, does nothing: a burst of clicks starts a song once. A different song picked meanwhile wins.
 
-While something plays or is paused, a bar at the bottom of every view shows it: on the left the cover, title (with `♥` when saved), artist and, for Soloist, the quality; in the middle shuffle, previous, play or pause, next and repeat over the progress bar; on the right lyrics, queue, devices and the volume slider. All of it can be clicked. A narrower pane drops the words on the right first, then shuffle and repeat. The row that plays is marked `▸`. In a pane narrower than 60 columns or shorter than 14 rows the bar is one row, and one shorter than 8 rows has none. `? help` and `, settings` are beside the tabs (`?` and `,` where there is less room).
+While something plays or is paused, a bar at the bottom of every view shows it: on the left the cover, title (with `♥` when saved), artist and, for Soloist, the quality; in the middle shuffle, previous, play or pause, next and repeat over the progress bar; on the right lyrics, queue, devices and the volume slider. All of it can be clicked. A narrower pane drops the words on the right first, then shuffle and repeat. The row that plays is marked `▸`. In a pane narrower than 60 columns or shorter than 14 rows the bar is one row, and one shorter than 8 rows has none. `?` (help) and `⚙` (settings) are at the top right of every screen, or `help` and `settings` in words with plain symbols.
+
+Beside the volume number, `−` and `+` move it by the volume step set in the settings (down to 1%; a drag on the bar can't go below 5%), and a click on `♪` mutes, then brings the level back. A click on the time after the progress bar shows the time left, and another the length.
 
 Unfollowing a playlist of your own is how Spotify deletes it.
 
@@ -153,7 +155,7 @@ They get the name and version of this app, and nothing about you or your account
 
 ## Settings
 
-Press `,`, or click `, settings` beside the tabs or the title of the help. Up and down choose, `enter` or left and right change, `esc` goes back. A change applies at once.
+Press `,`, or click `⚙` at the top right. Up and down choose, `enter` or left and right change, `esc` goes back. A change applies at once.
 
 - **Outside Spotify**: MusicBrainz, Wikipedia and lyrics, each off until you turn it on, and each saying what it sends. While one is off, nothing is sent to it.
 - **Looks**: accent color (presets, or six hex digits), high contrast (no dim text), plain ASCII symbols, words on the transport buttons, compact rows without covers, pictures.

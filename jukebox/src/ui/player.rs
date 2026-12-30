@@ -396,7 +396,12 @@ impl Spotify {
         frame.print(
             left,
             y,
-            progress_spans(progress, playback.duration_ms, length),
+            progress_spans(
+                progress,
+                playback.duration_ms,
+                length,
+                self.screen.remaining,
+            ),
         );
     }
 
@@ -529,6 +534,7 @@ impl Spotify {
             y,
             cells: volume::cells(room),
             volume: playback.volume?,
+            buttons: volume::buttons(room),
         };
         (y < self.controls_end(size) && slider.width() <= room).then_some(slider)
     }
@@ -666,7 +672,7 @@ fn draw_modes(frame: &mut Frame, y: u16, playback: &Playback) {
 
 #[cfg(test)]
 mod tests {
-    /// The column and row of a link beside the tabs.
+    /// The column and row of a button at the top.
     fn at_top(pane: &Spotify, label: &str) -> (u16, u16) {
         let mut frame = Frame::new(pane.size.0, pane.size.1);
         pane.render(&mut frame);
@@ -758,9 +764,10 @@ mod tests {
             "3:20",
             "▮▮",
             " shuffle \n repeat \n♪ ━",
-            "  50%",
+            " 50% +",
             "on PC",
-            "? help",
+            " ? ",
+            " ⚙ ",
         ] {
             assert!(screen.contains(text), "{text}");
         }
@@ -794,7 +801,7 @@ mod tests {
         let mut pane = testing::pane();
         let screen = testing::screen(&pane);
         assert!(screen.contains("Nothing is playing."));
-        assert!(screen.contains("? help"));
+        assert!(screen.contains(" ? "));
         press(
             &mut pane,
             &["Left", "s", "x", "y", "a", "t", "f", "Up", "o"],
@@ -911,8 +918,8 @@ mod tests {
         click(&mut pane, 10, 23);
         assert_eq!(testing::opened(), Vec::<String>::new());
         assert_eq!(pane.screen.view, View::Player);
-        // Help and settings are beside the tabs.
-        let (x, label) = at_top(&pane, "? help");
+        // Help and settings are at the top right.
+        let (x, label) = at_top(&pane, " ? ");
         pane.on_mouse(testing::mouse(MouseKind::Down, x, label));
         assert!(pane.screen.help);
         pane.screen.help = false;

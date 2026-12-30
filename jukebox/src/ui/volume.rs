@@ -1,4 +1,5 @@
-//! The volume slider, on the player and in the bar under a list: `♪ ━━━━━●─────  60%`.
+//! The volume slider, on the player and in the bar under a list: `♪ ━━━━━●───── − 60% +`.
+//! `−` and `+` move it by the chosen step, which a drag can't below 5%, and `♪` mutes.
 //!
 //! The knob takes whole cells. Between two, the line after it is heavy for half a cell, `●╾`, which
 //! doubles the places that show.
@@ -16,8 +17,12 @@ pub(super) fn step() -> i8 {
 }
 /// The fewest and the most cells of the bar.
 const CELLS: (u16, u16) = (5, 20);
-/// The columns around the bar: the note and its space, then a space and the number.
-const AROUND: u16 = 7;
+/// The columns around the bar: the note and its space, then a space and `NUMBER`.
+const AROUND: u16 = 10;
+/// The columns of the number between its two buttons: `− 100% +`, at most.
+const NUMBER: u16 = 7;
+/// The volume to go back to, where it was muted elsewhere.
+const UNMUTED: u8 = 50;
 
 /// Where the volume is.
 #[derive(Debug, Clone, Copy)]
@@ -27,6 +32,13 @@ pub(super) struct Slider {
     /// The cells of its bar. 0 where only the number fits.
     pub(super) cells: u16,
     pub(super) volume: u8,
+    /// Whether `−` and `+` are beside the number.
+    pub(super) buttons: bool,
+}
+
+/// Whether a slider in `room` columns has its buttons.
+pub(super) const fn buttons(room: u16) -> bool {
+    room >= NUMBER
 }
 
 /// The cells of the bar of a slider in `room` columns, or 0.
@@ -47,11 +59,25 @@ impl Slider {
     }
 
     pub(super) fn width(self) -> u16 {
-        if self.cells == 0 {
+        if self.cells > 0 {
+            self.cells + AROUND
+        } else if self.buttons {
+            NUMBER
+        } else {
             // At most "100%".
             u16::try_from(self.number().len()).unwrap_or(4)
+        }
+    }
+
+    /// What a press on `column` takes or adds: a button, or the space before it.
+    fn button(self, column: u16) -> Option<i8> {
+        let less = self.x + if self.cells == 0 { 0 } else { self.cells + 3 };
+        let more = less + NUMBER - 1;
+        let at = |button: u16| self.buttons && (column + 1 == button || column == button);
+        if at(less) {
+            Some(-step())
         } else {
-            self.cells + AROUND
+            at(more).then(step)
         }
     }
 
@@ -71,7 +97,12 @@ impl Slider {
     pub(super) fn draw(self, frame: &mut Frame) {
         let accent = Style::plain().fg(accent());
         if self.cells == 0 {
-            frame.print_styled(self.x, self.y, self.number(), accent);
+            let number = if self.buttons {
+                format!("−{:>4} +", self.number())
+            } else {
+                self.number()
+            };
+            frame.print_styled(self.x, self.y, number, accent);
             return;
         }
         let dim = Style::plain().dim();
@@ -90,7 +121,7 @@ impl Slider {
         } else {
             spans.push(rest);
         }
-        spans.push(Span::styled(format!(" {:>4}", self.number()), dim));
+        spans.push(Span::styled(format!(" −{:>4} +", self.number()), dim));
         frame.print(self.x, self.y, spans);
     }
 }
@@ -123,7 +154,12 @@ impl Spotify {
         };
         let over = event.y == slider.y && (slider.x..slider.x + slider.width()).contains(&event.x);
         let on_bar = over && (slider.bar()..slider.bar() + slider.cells).contains(&event.x);
+        let button = slider.button(event.x).filter(|_| over);
+        // The note, which only a slider with a bar has.
+        let note = over && slider.cells > 0 && event.x < slider.bar();
         match event.kind {
+            MouseKind::Down if note => self.toggle_mute(),
+            MouseKind::Down if button.is_some() => self.change_volume(button.unwrap_or(0)),
             MouseKind::ScrollUp if over => self.change_volume(step()),
             MouseKind::ScrollDown if over => self.change_volume(-step()),
             MouseKind::Down if on_bar => {
@@ -147,6 +183,20 @@ impl Spotify {
         if let Some(volume) = self.report.playback.as_ref().and_then(|now| now.volume) {
             self.set_volume(volume.saturating_add_signed(by).min(100));
         }
+    }
+
+    /// Silences, or brings back what there was before.
+    fn toggle_mute(&mut self) {
+        let Some(volume) = self.report.playback.as_ref().and_then(|now| now.volume) else {
+            return;
+        };
+        let to = if volume == 0 {
+            self.screen.unmuted.take().unwrap_or(UNMUTED)
+        } else {
+            self.screen.unmuted = Some(volume);
+            0
+        };
+        self.set_volume(to);
     }
 
     /// Asks for nothing when the volume is that already.
@@ -221,6 +271,7 @@ mod tests {
             y: 0,
             cells: 0,
             volume: 0,
+            buttons: false,
         })
     }
 
@@ -232,6 +283,7 @@ mod tests {
                 y: 1,
                 cells,
                 volume: 0,
+                buttons: true,
             };
             for cell in 0..cells {
                 slider.volume = slider.at(slider.bar() + cell);
@@ -242,7 +294,7 @@ mod tests {
             }
             assert_eq!((slider.at(0), slider.at(99)), (0, 100));
         }
-        assert_eq!([cells(11), cells(12), cells(40)], [0, 5, 20]);
+        assert_eq!([cells(14), cells(15), cells(40)], [0, 5, 20]);
     }
 
     fn bar_at(volume: u8, cells: u16) -> String {
@@ -252,6 +304,7 @@ mod tests {
             y: 1,
             cells,
             volume,
+            buttons: true,
         }
         .draw(&mut frame);
         frame.ops[0]
@@ -263,9 +316,9 @@ mod tests {
 
     #[test]
     fn every_step_moves_the_bar_where_it_is_long_enough() {
-        assert_eq!(bar_at(50, 11), "♪ ━━━━━●─────  50%");
-        assert_eq!(bar_at(55, 11), "♪ ━━━━━●╾────  55%");
-        assert_eq!(bar_at(100, 11), "♪ ━━━━━━━━━━● 100%");
+        assert_eq!(bar_at(50, 11), "♪ ━━━━━●───── − 50% +");
+        assert_eq!(bar_at(55, 11), "♪ ━━━━━●╾──── − 55% +");
+        assert_eq!(bar_at(100, 11), "♪ ━━━━━━━━━━● −100% +");
         for cells in 11..=CELLS.1 {
             let bars: std::collections::BTreeSet<String> = (0..=20)
                 .map(|step| {
@@ -279,14 +332,14 @@ mod tests {
         }
         for volume in 0..=100 {
             let shown = bar_at(volume, 12);
-            assert_eq!(shown.chars().count(), 12 + 7, "{shown}");
+            assert_eq!(shown.chars().count(), 12 + 10, "{shown}");
             println!("{shown}");
         }
     }
 
     #[test]
     fn a_click_a_drag_and_the_wheel_set_the_volume() {
-        for (columns, view) in [(80, "w"), (40, "w"), (80, "b")] {
+        for (columns, view) in [(80, "w"), (50, "w"), (80, "b")] {
             let mut pane = pane(Some(60), columns);
             pane.on_key(testing::key(view));
             testing::started();
@@ -327,21 +380,74 @@ mod tests {
             }
             mouse(&mut pane, MouseKind::Up, end, y);
             mouse(&mut pane, MouseKind::Drag, end, y);
-            mouse(&mut pane, MouseKind::Down, slider.x, y);
+            mouse(&mut pane, MouseKind::Down, slider.x + slider.width() - 3, y);
             assert!(!queued().iter().any(|one| one.starts_with("volume")));
         }
     }
 
     #[test]
+    fn the_buttons_move_by_the_step_and_the_note_mutes() {
+        assert!(crate::settings::update(|settings| settings.set_volume_step(1)).is_ok());
+        for (columns, view) in [(80, "w"), (50, "w"), (80, "b")] {
+            let mut pane = pane(Some(60), columns);
+            pane.on_key(testing::key(view));
+            testing::started();
+            let slider = found(&pane);
+            let (x, y, end) = (slider.x, slider.y, slider.x + slider.width() - 1);
+            let less = x + slider.cells + 3;
+            let row = drawn(&pane).into_iter().find(|text| text.starts_with('♪'));
+            let at = row.and_then(|row| row.chars().position(|c| c == '−'));
+            assert_eq!(at, Some(usize::from(less - x)), "{columns} {view}");
+            mouse(&mut pane, MouseKind::Down, end, y);
+            mouse(&mut pane, MouseKind::Up, end, y);
+            mouse(&mut pane, MouseKind::Down, end - 1, y);
+            assert_eq!(volume(&pane), Some(62));
+            mouse(&mut pane, MouseKind::Down, less, y);
+            assert_eq!(volume(&pane), Some(61));
+            // The number between them does nothing.
+            mouse(&mut pane, MouseKind::Down, less + 3, y);
+            assert_eq!(volume(&pane), Some(61));
+            mouse(&mut pane, MouseKind::Down, x, y);
+            mouse(&mut pane, MouseKind::Up, x, y);
+            assert_eq!(volume(&pane), Some(0));
+            mouse(&mut pane, MouseKind::Down, x + 1, y);
+            assert_eq!(volume(&pane), Some(61));
+        }
+        // Silent from elsewhere, and no volume at all.
+        let mut silent = pane(Some(0), 80);
+        let slider = found(&silent);
+        mouse(&mut silent, MouseKind::Down, slider.x, slider.y);
+        assert_eq!(volume(&silent), Some(UNMUTED));
+        silent.report.playback = None;
+        silent.toggle_mute();
+        assert_eq!(volume(&silent), None);
+    }
+
+    #[test]
     fn narrow_panes_have_the_number_or_nothing() {
-        let mut narrow = pane(Some(60), 34);
+        let mut narrow = pane(Some(60), 36);
         let slider = found(&narrow);
-        assert_eq!((slider.cells, slider.width()), (0, 3));
-        assert!(drawn(&narrow).contains(&"60%".to_owned()));
-        mouse(&mut narrow, MouseKind::Down, slider.x, slider.y);
+        assert_eq!((slider.cells, slider.width()), (0, 7));
+        assert!(drawn(&narrow).contains(&"− 60% +".to_owned()));
+        // On the number.
+        mouse(&mut narrow, MouseKind::Down, slider.x + 3, slider.y);
         assert_eq!(volume(&narrow), Some(60));
         mouse(&mut narrow, MouseKind::ScrollUp, slider.x, slider.y);
         assert_eq!(volume(&narrow), Some(65));
+        mouse(&mut narrow, MouseKind::Down, slider.x + 6, slider.y);
+        mouse(&mut narrow, MouseKind::Down, slider.x, slider.y);
+        mouse(&mut narrow, MouseKind::Down, slider.x, slider.y);
+        assert_eq!(volume(&narrow), Some(60));
+        // Where the buttons don't fit, there is the number alone.
+        let bare = Slider {
+            buttons: false,
+            ..slider
+        };
+        let mut frame = Frame::new(40, 30);
+        bare.draw(&mut frame);
+        assert_eq!((bare.width(), bare.button(bare.x)), (3, None));
+        assert_eq!(frame.ops[0].spans[0].text, "60%");
+        assert_eq!(found(&pane(Some(60), 34)).width(), 3);
         // No room for the number either, and no slider in the bar of a list this narrow.
         assert!(pane(Some(60), 26).slider(false).is_none());
         for columns in [44, 59] {
@@ -365,7 +471,7 @@ mod tests {
 
     #[test]
     fn prints_the_sliders() {
-        for (columns, view) in [(80, "w"), (40, "w"), (80, "b")] {
+        for (columns, view) in [(80, "w"), (50, "w"), (80, "b")] {
             let mut pane = pane(Some(60), columns);
             pane.on_key(testing::key(view));
             let slider = found(&pane);

@@ -167,7 +167,7 @@ mod tests {
         frame
             .ops
             .iter()
-            .skip(3)
+            .filter(|op| op.y > 2)
             .flat_map(|op| &op.spans)
             .map(|span| {
                 let is =

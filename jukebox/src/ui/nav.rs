@@ -3,9 +3,10 @@
 //!
 //! Everything that goes back looks the same, from `draw_page_header`: the button at the top left,
 //! the title after it and the keys below. Only the screens of the tabs have the tabs there instead.
+//! Both have the buttons for the help and the settings at the right.
 //!
 //! ```text
-//!   ‹ back   Title
+//!   ‹ back   Title                  ?  ⚙
 //!   esc back · more keys
 //! ```
 
@@ -13,7 +14,8 @@ use rexkit_block::{widgets::truncate, Frame, MouseEvent, MouseKind, Style};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    chrome::{accent_fill, print_to},
+    accent,
+    chrome::{accent_fill, corner, print_to},
     layout::Rect,
     Mode, Spotify, View,
 };
@@ -49,18 +51,30 @@ pub(super) fn draw_page_header(frame: &mut Frame, title: &str, keys: &str) {
         width: frame.width,
         height: frame.height,
     };
-    draw_header_in(frame, area, title, keys);
+    let buttons = corner(frame.width);
+    let end = buttons.first().map_or(frame.width, |button| button.0 - 1);
+    // The title apart, as it ends before the buttons and the keys below don't.
+    draw_header_in(frame, area, "", keys);
+    draw_title(frame, (AFTER_BACK, 1), end, title);
+    for (x, label, _) in buttons {
+        frame.print_styled(x, 1, label, Style::plain().fg(accent()));
+    }
 }
 
 /// The same at the top of a part of the pane.
 pub(super) fn draw_header_in(frame: &mut Frame, area: Rect, title: &str, keys: &str) {
     let end = area.x + area.width - 1;
     frame.print_styled(area.x + BACK_X - 1, area.y, BACK, accent_fill());
-    let x = area.x + AFTER_BACK - 1;
-    print_to(frame, (x, area.y), end, title, Style::plain().bold());
+    draw_title(frame, (area.x + AFTER_BACK - 1, area.y), end, title);
     if !keys.is_empty() && area.height > 1 {
         let keys = truncate(keys, usize::from(area.width.saturating_sub(3)));
         frame.print_styled(area.x + 2, area.y + 1, keys, Style::plain().dim());
+    }
+}
+
+fn draw_title(frame: &mut Frame, at: (u16, u16), end: u16, title: &str) {
+    if !title.is_empty() {
+        print_to(frame, at, end, title, Style::plain().bold());
     }
 }
 
@@ -228,7 +242,12 @@ mod tests {
             name: "First".to_owned(),
         };
         let header = |pane: &Spotify, title: &str| {
-            let want = [(BACK_X, BACK.to_owned()), (AFTER_BACK, title.to_owned())];
+            let want = [
+                (BACK_X, BACK.to_owned()),
+                (AFTER_BACK, title.to_owned()),
+                (95, " ? ".to_owned()),
+                (98, " ⚙ ".to_owned()),
+            ];
             assert_eq!(top(pane), want);
         };
         let mut pane = pane();
